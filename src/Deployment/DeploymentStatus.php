@@ -42,11 +42,14 @@ final class DeploymentStatus
     /**
      * @return array<int, array{name: string, mtime: int}>
      */
-    private static function listProductionBackupsFromArchiveDir(): array
+    public static function listReleaseBackups(string $target): array
     {
+        if (!in_array($target, ['production', 'preview'], true)) {
+            return [];
+        }
         return self::listArchives(
             self::backupArchiveDir(),
-            '/^abcnorio-astro-production-(?!candidate-).+\\.zip$/',
+            '/^abcnorio-astro-' . preg_quote($target, '/') . '-(?!candidate-).+\\.zip$/',
             BackupRetentionSettings::productionArchives()
         );
     }
@@ -54,11 +57,14 @@ final class DeploymentStatus
     /**
      * @return array<int, array{name: string, mtime: int}>
      */
-    public static function listRollbackSnapshots(): array
+    public static function listRollbackSnapshots(string $target): array
     {
+        if (!in_array($target, ['production', 'preview'], true)) {
+            return [];
+        }
         return self::listArchives(
             self::rollbackArchiveDir(),
-            '/^abcnorio-rollback-production-.+\\.zip$/',
+            '/^abcnorio-rollback-' . preg_quote($target, '/') . '-.+\\.zip$/',
             BackupRetentionSettings::rollbackSnapshots()
         );
     }
@@ -154,8 +160,8 @@ final class DeploymentStatus
      */
     public static function backupNamesForEnv(string $env): array
     {
-        if ($env === 'production') {
-            $fallback = self::listProductionBackupsFromArchiveDir();
+        if (in_array($env, ['production', 'preview'], true)) {
+            $fallback = self::listReleaseBackups($env);
             return [
                 'ok' => true,
                 'message' => '',
@@ -190,66 +196,6 @@ final class DeploymentStatus
         }
 
         return ['ok' => true, 'message' => '', 'names' => array_values(array_unique($names))];
-    }
-
-    /**
-     * @param mixed $value
-     */
-    private static function normalizeBackupMtime($value): int
-    {
-        if (is_int($value)) {
-            return $value;
-        }
-
-        if (is_string($value) && is_numeric($value)) {
-            return (int) $value;
-        }
-
-        return 0;
-    }
-
-    /**
-     * @param mixed $envStatus
-     * @return array<int, array{name: string, mtime: int}>
-     */
-    public static function normalizeBackups($envStatus): array
-    {
-        if (!is_array($envStatus) || !isset($envStatus['backups']) || !is_array($envStatus['backups'])) {
-            return [];
-        }
-
-        $out = [];
-        foreach ($envStatus['backups'] as $entry) {
-            $name = trim($entry['name']);
-            if ($name === '') {
-                continue;
-            }
-
-            $mtime = self::normalizeBackupMtime($entry['mtime']);
-            if ($mtime === 0 && isset($entry['createdAt']) && is_string($entry['createdAt'])) {
-                $parsed = strtotime($entry['createdAt']);
-                $mtime = is_int($parsed) ? $parsed : 0;
-            }
-
-            $out[] = ['name' => $name, 'mtime' => $mtime];
-        }
-
-        usort($out, static fn(array $a, array $b): int => $b['mtime'] <=> $a['mtime']);
-        $limit = BackupRetentionSettings::mediaBackups();
-        return array_slice($out, 0, $limit);
-    }
-
-    /**
-     * @param mixed $envStatus
-     * @return array<int, array{name: string, mtime: int}>
-     */
-    public static function normalizeProductionBackups(string $env, $envStatus): array
-    {
-        if ($env === 'production') {
-            return self::listProductionBackupsFromArchiveDir();
-        }
-
-        return self::normalizeBackups($envStatus);
     }
 
     /**

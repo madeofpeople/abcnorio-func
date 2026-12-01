@@ -1,6 +1,6 @@
 /* global abcnorioDeployment */
 (function () {
-    const { ajaxUrl, triggerNonce, pollNonce, pushToStagingNonce, pollPushNonce, copyMediaNonce, pollCopyMediaNonce, pullFromStagingNonce, pollPullFromStagingNonce, copyMediaToStagingNonce, pollCopyMediaToStagingNonce, backupMediaDevNonce, pollBackupMediaDevNonce, backupMediaStagingNonce, pollBackupMediaStagingNonce, backupDatabaseDevNonce, pollBackupDatabaseDevNonce, backupDatabaseStagingNonce, pollBackupDatabaseStagingNonce, listMediaBackupsNonce, downloadMediaBackupNonce, deleteMediaBackupNonce, listDatabaseBackupsNonce, listProductionBackupsNonce, downloadDatabaseBackupNonce, deleteDatabaseBackupNonce, pullFromDevNonce, pollPullFromDevNonce, targets = {} } = abcnorioDeployment;
+    const { ajaxUrl, triggerNonce, pollNonce, pushToStagingNonce, pollPushNonce, copyMediaNonce, pollCopyMediaNonce, pullFromStagingNonce, pollPullFromStagingNonce, copyMediaToStagingNonce, pollCopyMediaToStagingNonce, backupMediaDevNonce, pollBackupMediaDevNonce, backupMediaStagingNonce, pollBackupMediaStagingNonce, backupDatabaseDevNonce, pollBackupDatabaseDevNonce, backupDatabaseStagingNonce, pollBackupDatabaseStagingNonce, listMediaBackupsNonce, downloadMediaBackupNonce, deleteMediaBackupNonce, listDatabaseBackupsNonce, listReleaseBackupsNonce, downloadDatabaseBackupNonce, deleteDatabaseBackupNonce, pullFromDevNonce, pollPullFromDevNonce, targets = {} } = abcnorioDeployment;
 
     let pollTimer = null;
     let buildStartTime = null;
@@ -19,7 +19,7 @@
         });
 
         if (target === 'production') {
-            refreshProductionBackups().catch(() => {});
+            ['preview', 'production'].forEach((env) => refreshReleaseBackups(env).catch((error) => console.error('[deployment] Failed to refresh backups:', error)));
         }
     }
 
@@ -203,22 +203,24 @@
             });
     }
 
-    function refreshProductionBackups() {
-        const container = document.querySelector('.js-production-backups');
+    function refreshReleaseBackups(env) {
+        const container = document.querySelector('.js-release-backups[data-env="' + env + '"]');
         if (!container) return Promise.resolve();
 
         return fetch(ajaxUrl, {
             method: 'POST',
             body: new URLSearchParams({
-                action: 'abcnorio_list_production_backups',
-                nonce: listProductionBackupsNonce,
+                action: 'abcnorio_list_release_backups',
+                nonce: listReleaseBackupsNonce,
+                env,
             }),
         })
             .then((r) => r.json())
             .then((data) => {
-                if (data.success) {
-                    container.innerHTML = data.data.html;
+                if (!data.success) {
+                    throw new Error(data.data && data.data.message ? data.data.message : 'Could not load release backups.');
                 }
+                container.innerHTML = data.data.html;
             });
     }
 
@@ -226,7 +228,7 @@
     setInterval(() => {
         const panel = document.getElementById('tab-production');
         if (document.hidden || !panel || panel.classList.contains('hidden')) return;
-        refreshProductionBackups().catch(() => {});
+        ['preview', 'production'].forEach((env) => refreshReleaseBackups(env).catch((error) => console.error('[deployment] Failed to refresh backups:', error)));
     }, 30000);
 
     function refreshMediaBackupList(env) {
@@ -250,7 +252,7 @@
     function redirectToDeploymentNotice(envKey, type = 'success', message = '') {
         const url = new URL(window.location.href);
         url.searchParams.set('page', 'abcnorio-deployment');
-        url.searchParams.set('tab', envKey);
+        url.searchParams.set('tab', envKey === 'preview' ? 'production' : envKey);
         url.searchParams.set('deployment_notice', type);
         url.searchParams.set('deployment_env', envKey);
         if (message) {
@@ -269,19 +271,19 @@
         window.location.assign(url.toString());
     }
 
-    function getProductionFirstBackupName() {
-        const list = document.querySelector('#tab-production .js-backup-list');
+    function getFirstBackupName(env) {
+        const list = document.querySelector('.js-release-backups[data-env="' + env + '"] .js-backup-list');
         if (!list) return '';
         const first = list.querySelector('li .backup-item-name');
         if (!first) return '';
         return (first.textContent || '').trim();
     }
 
-    function markPendingBackupHighlight() {
+    function markPendingBackupHighlight(env) {
         try {
-            const previousFirst = getProductionFirstBackupName();
-            sessionStorage.setItem('abcnorio.pendingBackupHighlight', '1');
-            sessionStorage.setItem('abcnorio.previousProductionFirstBackup', previousFirst);
+            const previousFirst = getFirstBackupName(env);
+            sessionStorage.setItem('abcnorio.pendingBackupHighlight', env);
+            sessionStorage.setItem('abcnorio.previousFirstBackup', previousFirst);
         } catch {
             // ignore storage issues
         }
@@ -289,22 +291,23 @@
 
     function maybeHighlightNewBackup() {
         const params = new URLSearchParams(window.location.search);
-        if (params.get('deployed') !== 'production') return;
+        const env = params.get('deployed');
+        if (env !== 'production' && env !== 'preview') return;
 
         let pending = '';
         let previousFirst = '';
         try {
             pending = sessionStorage.getItem('abcnorio.pendingBackupHighlight') || '';
-            previousFirst = sessionStorage.getItem('abcnorio.previousProductionFirstBackup') || '';
+            previousFirst = sessionStorage.getItem('abcnorio.previousFirstBackup') || '';
         } catch {
             return;
         }
 
-        if (pending !== '1') {
+        if (pending !== env) {
             return;
         }
 
-        const list = document.querySelector('#tab-production .js-backup-list');
+        const list = document.querySelector('.js-release-backups[data-env="' + env + '"] .js-backup-list');
         if (!list) return;
 
         const firstItem = list.querySelector('li');
@@ -316,7 +319,7 @@
 
         try {
             sessionStorage.removeItem('abcnorio.pendingBackupHighlight');
-            sessionStorage.removeItem('abcnorio.previousProductionFirstBackup');
+            sessionStorage.removeItem('abcnorio.previousFirstBackup');
         } catch {
             // ignore storage issues
         }
@@ -395,12 +398,8 @@
                                 : 'Build complete' + elapsedStr + '.';
                         setStatus(panel, doneMessage);
                         setTimeout(() => setStatus(panel, ''), 5000);
-                        if (envKey === 'production') {
+                        if (envKey === 'production' || envKey === 'preview') {
                             redirectToDeploymentNotice(envKey, 'success', doneMessage);
-                            return;
-                        }
-                        if (envKey === 'preview') {
-                            redirectToDeploymentNotice('production', 'success', doneMessage);
                             return;
                         }
                         showAdminNotice(doneMessage, 'success');
@@ -495,7 +494,7 @@
             const panel  = btn.closest('.deployment-tab');
 
             if (target === 'production' || target === 'preview') {
-                markPendingBackupHighlight();
+                markPendingBackupHighlight(target);
             }
 
             setButtonRunning(btn);

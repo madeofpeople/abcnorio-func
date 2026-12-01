@@ -61,7 +61,7 @@ final class DeploymentAdminPage
     }
 
     /**
-     * @return array{statusOk: bool, statusMessage: string, targets: array<string, array{previewUrl: string, hasBuild: bool, backups: array<int, array{name: string, mtime: int}>}>}
+     * @return array{statusOk: bool, statusMessage: string, targets: array<string, array{previewUrl: string, hasBuild: bool}>}
      */
     private static function deploymentTargets(): array
     {
@@ -85,7 +85,6 @@ final class DeploymentAdminPage
             $targets[$env] = [
                 'previewUrl' => (string) (getenv($previewEnvMap[$env]) ?: ''),
                 'hasBuild' => $hasBuild,
-                'backups' => in_array($env, ['dev', 'staging'], true) ? [] : DeploymentStatus::normalizeProductionBackups($env, $envStatus),
             ];
         }
 
@@ -99,16 +98,14 @@ final class DeploymentAdminPage
         ];
     }
 
-    /**
-     * @param array<int, array{name: string, mtime: int}> $backups
-     */
-    public static function renderProductionBackups(array $backups, bool $statusOk): void
+    public static function renderReleaseBackups(string $target, bool $statusOk): void
     {
         $downloadNonce = wp_create_nonce('abcnorio_download_backup');
         $restoreNonce = wp_create_nonce('abcnorio_restore_backup');
-        $snapshots = DeploymentStatus::listRollbackSnapshots();
+        $backups = DeploymentStatus::listReleaseBackups($target);
+        $snapshots = DeploymentStatus::listRollbackSnapshots($target);
         ?>
-        <strong><?php esc_html_e('Recent Production Backups', 'abcnorio-func'); ?></strong>
+        <strong><?php echo esc_html(sprintf(__('Recent %s Backups', 'abcnorio-func'), ucfirst($target))); ?></strong>
         <?php if ($backups === []) : ?>
             <p style="margin: 0.5rem 0 0; color: #666; border: 12px var(--color-gray--darkest ) solid;">
                 <?php esc_html_e('No backup archives found yet.', 'abcnorio-func'); ?>
@@ -122,7 +119,7 @@ final class DeploymentAdminPage
                         <a
                             href="<?php echo esc_url(add_query_arg([
                                 'action' => 'abcnorio_download_backup',
-                                'env' => 'production',
+                                'env' => $target,
                                 'nonce' => $downloadNonce,
                                 'file' => rawurlencode($backup['name']),
                             ], admin_url('admin-ajax.php'))); ?>"
@@ -133,13 +130,13 @@ final class DeploymentAdminPage
                         <a
                             href="<?php echo esc_url(add_query_arg([
                                 'action' => 'abcnorio_restore_backup',
-                                'env' => 'production',
+                                'env' => $target,
                                 'nonce' => $restoreNonce,
                                 'file' => rawurlencode($backup['name']),
                             ], admin_url('admin-ajax.php'))); ?>"
                             class="button button-small<?php echo !$statusOk ? ' disabled' : ''; ?>"
                             <?php if (!$statusOk) : ?>aria-disabled="true" onclick="return false;"<?php else : ?>
-                            onclick="return confirm('<?php echo esc_js(__('Restore this backup to production? This replaces current production files.', 'abcnorio-func')); ?>');"
+                            onclick="return confirm('<?php echo esc_js(sprintf(__('Restore this backup to %s? This replaces the current files.', 'abcnorio-func'), $target)); ?>');"
                             <?php endif; ?>
                         >
                             <?php esc_html_e('Restore', 'abcnorio-func'); ?>
@@ -151,7 +148,7 @@ final class DeploymentAdminPage
         <?php endif; ?>
 
         <p style="margin: 1.5rem 0 0;"><strong><?php esc_html_e('Pre-deploy Rollback Snapshots', 'abcnorio-func'); ?></strong></p>
-        <p class="description"><?php esc_html_e('Copy of the live site taken just before each production deploy. Download only.', 'abcnorio-func'); ?></p>
+        <p class="description"><?php esc_html_e('Copy of this target taken just before each deploy. Download only.', 'abcnorio-func'); ?></p>
         <?php if ($snapshots === []) : ?>
             <p style="margin: 0.5rem 0 0; color: #666;">
                 <?php esc_html_e('No rollback snapshots found yet.', 'abcnorio-func'); ?>
@@ -166,6 +163,7 @@ final class DeploymentAdminPage
                             href="<?php echo esc_url(add_query_arg([
                                 'action' => 'abcnorio_download_rollback_snapshot',
                                 'nonce' => $downloadNonce,
+                                'env' => $target,
                                 'file' => rawurlencode($snapshot['name']),
                             ], admin_url('admin-ajax.php'))); ?>"
                             class="button button-secondary button-small"
@@ -223,7 +221,7 @@ final class DeploymentAdminPage
 
         $view = self::deploymentTargets();
         $jsUrl = plugins_url('resources/js/deployment.js', ABCNORIO_CUSTOM_FUNC_FILE);
-        $scriptVersion = '1.0.8';
+        $scriptVersion = '1.0.9';
         wp_enqueue_script('abcnorio-deployment', $jsUrl, [], $scriptVersion, true);
         wp_localize_script('abcnorio-deployment', 'abcnorioDeployment', [
             'ajaxUrl'             => admin_url('admin-ajax.php'),
@@ -246,7 +244,7 @@ final class DeploymentAdminPage
             'backupDatabaseStagingNonce'           => wp_create_nonce('abcnorio_backup_database_staging'),
             'pollBackupDatabaseStagingNonce'       => wp_create_nonce('abcnorio_poll_backup_database_staging_status'),
             'listDatabaseBackupsNonce'             => wp_create_nonce('abcnorio_list_database_backups'),
-            'listProductionBackupsNonce'           => wp_create_nonce('abcnorio_list_production_backups'),
+            'listReleaseBackupsNonce'             => wp_create_nonce('abcnorio_list_release_backups'),
             'downloadDatabaseBackupNonce'          => wp_create_nonce('abcnorio_download_database_backup'),
             'deleteDatabaseBackupNonce'            => wp_create_nonce('abcnorio_delete_database_backup'),
             'listMediaBackupsNonce'                => wp_create_nonce('abcnorio_list_media_backups'),
@@ -279,6 +277,7 @@ final class DeploymentAdminPage
             && $testedPluginVersion !== ''
             && $stagingPluginVersion === $testedPluginVersion;
         $stagingPromotionReady = $stagingPluginMatchesTested
+            && !empty($stagingDeployment['verifiedAt'])
             && preg_match('/^[a-f0-9]{40}$/i', $stagingSourceCommitSha) === 1
             && preg_match('/^[a-f0-9]{40}$/i', $stagingWebcomponentsSha) === 1;
         $showDevTab = !empty($targets['dev']['previewUrl']) && self::devAvailable();
@@ -484,7 +483,7 @@ final class DeploymentAdminPage
                             class="button button-primary js-trigger-build"
                             data-target="preview"
                             data-label="<?php esc_attr_e('Generate Production Preview', 'abcnorio-func'); ?>"
-                            <?php disabled(!$statusOk); ?>
+                            <?php disabled(!$statusOk || !$stagingPromotionReady); ?>
                         >
                             <?php esc_html_e('Generate Production Preview', 'abcnorio-func'); ?>
                         </button>
@@ -500,11 +499,11 @@ final class DeploymentAdminPage
                     </div>
 
                     <p style="color: #666; margin: 1rem 0 1rem;">
-                        <?php esc_html_e('Builds and deploys the exact commit currently running on healthy staging. Production builds cannot be triggered independently.', 'abcnorio-func'); ?>
+                        <?php esc_html_e('Preview and production build and deploy the verified commit currently running on healthy staging.', 'abcnorio-func'); ?>
                     </p>
 
                     <div style="margin: 0 0 1rem; padding: 0.75rem; background: #f6f7f7;">
-                        <strong><?php esc_html_e('Staging candidate for Production', 'abcnorio-func'); ?></strong>
+                        <strong><?php esc_html_e('Staging candidate for Preview and Production', 'abcnorio-func'); ?></strong>
                         <p style="margin: 0.5rem 0 0;">
                             <?php esc_html_e('Live plugin version in Staging:', 'abcnorio-func'); ?>
                             <code><?php echo esc_html($stagingPluginVersion !== '' ? $stagingPluginVersion : __('unavailable', 'abcnorio-func')); ?></code>
@@ -546,9 +545,11 @@ final class DeploymentAdminPage
                         </a>
                     </div>
 
-                    <div class="js-production-backups" style="margin-top: 1rem; padding-top: 2rem;">
-                        <?php self::renderProductionBackups($targets['production']['backups'], $statusOk); ?>
-                    </div>
+                    <?php foreach (['preview', 'production'] as $releaseTarget) : ?>
+                        <div class="js-release-backups" data-env="<?php echo esc_attr($releaseTarget); ?>" style="margin-top: 1rem; padding-top: 2rem;">
+                            <?php self::renderReleaseBackups($releaseTarget, $statusOk); ?>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
             </div>
         </div>

@@ -108,7 +108,7 @@ final class CalendarEndpoint
         update_field('event_start_date', $start->format('Y-m-d H:i:s'), $id);
         update_field('event_end_date', $end->format('Y-m-d H:i:s'), $id);
 
-        // update_field does not fire save_post, which SaveTrigger needs to queue the Astro rebuild.
+        // Notify the live frontend of the content change.
         wp_update_post(['ID' => $id]);
 
         return new \WP_REST_Response(['warnings' => VenueOverlapNotice::warnings($id)]);

@@ -26,7 +26,6 @@ final class Deployment
 
     public static function registerHooks(): void
     {
-        SaveTrigger::registerHooks();
         add_action('admin_menu', [DeploymentAdminPage::class, 'addMenuPage']);
         add_action('admin_notices', [DeploymentAdminPage::class, 'renderAdminNoticeIfDeploymentPage']);
         add_action('admin_enqueue_scripts', [DeploymentAdminPage::class, 'enqueueAssets']);
@@ -59,7 +58,7 @@ final class Deployment
         add_action('wp_ajax_abcnorio_download_media_backup', [DeploymentActions::class, 'downloadMediaBackup']);
         add_action('wp_ajax_abcnorio_download_backup', [DeploymentActions::class, 'downloadBackup']);
         add_action('wp_ajax_abcnorio_download_rollback_snapshot', [DeploymentActions::class, 'downloadRollbackSnapshot']);
-        add_action('wp_ajax_abcnorio_list_production_backups', [DeploymentActions::class, 'listProductionBackups']);
+        add_action('wp_ajax_abcnorio_list_release_backups', [DeploymentActions::class, 'listReleaseBackups']);
         add_action('wp_ajax_abcnorio_restore_backup', [DeploymentActions::class, 'restoreBackup']);
     }
 }

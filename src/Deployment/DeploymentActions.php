@@ -139,20 +139,12 @@ final class DeploymentActions
             wp_send_json_error(['message' => 'Build triggers are not available for dev and staging'], 403);
         }
 
-        $endpoint = $target === 'production' ? '/promote-staging' : '/trigger';
-        $requestBody = $target === 'production'
-            ? (object) []
-            : [
-                'target' => $target,
-                'scope' => 'full',
-            ];
-
-        $response = wp_remote_post(Deployment::orchestratorBaseUrl() . $endpoint, [
+        $response = wp_remote_post(Deployment::orchestratorBaseUrl() . '/promote-staging', [
             'headers' => [
                 'Content-Type' => 'application/json',
                 'Authorization' => 'Bearer ' . Deployment::orchestratorSecret(),
             ],
-            'body' => wp_json_encode($requestBody),
+            'body' => wp_json_encode(['target' => $target]),
             'timeout' => 10,
         ]);
 
@@ -163,12 +155,8 @@ final class DeploymentActions
         $code = wp_remote_retrieve_response_code($response);
         $body = json_decode(wp_remote_retrieve_body($response), true);
 
-        if ($code === 409) {
-            wp_send_json_error(['message' => 'A build is already running'], 409);
-        }
-
         if ($code !== 202) {
-            $orchestratorMessage = is_array($body) ? (string) ($body['error'] ?? $body['message'] ?? '') : '';
+            $orchestratorMessage = is_array($body) ? (string) ($body['error']['message'] ?? $body['message'] ?? '') : '';
             $errorMessage = $orchestratorMessage !== '' ? 'Trigger failed: ' . $orchestratorMessage : 'Trigger failed (HTTP ' . $code . ')';
             wp_send_json_error(['message' => $errorMessage, 'detail' => $body], $code);
         }
@@ -236,8 +224,12 @@ final class DeploymentActions
             wp_die(__('Insufficient permissions.', 'abcnorio-func'), 403);
         }
 
+        $env = sanitize_key((string) ($_GET['env'] ?? ''));
+        if (!in_array($env, ['production', 'preview'], true)) {
+            wp_die(__('Invalid backup environment.', 'abcnorio-func'), 400);
+        }
         $requested = sanitize_file_name((string) ($_GET['file'] ?? ''));
-        $names = array_column(DeploymentStatus::listRollbackSnapshots(), 'name');
+        $names = array_column(DeploymentStatus::listRollbackSnapshots($env), 'name');
         if (!in_array($requested, $names, true)) {
             wp_die(__('Backup file not found.', 'abcnorio-func'), 404);
         }
@@ -253,19 +245,22 @@ final class DeploymentActions
         exit;
     }
 
-    public static function listProductionBackups(): void
+    public static function listReleaseBackups(): void
     {
-        check_ajax_referer('abcnorio_list_production_backups', 'nonce');
+        check_ajax_referer('abcnorio_list_release_backups', 'nonce');
 
         if (!current_user_can('manage_options')) {
             wp_send_json_error(['message' => 'Insufficient permissions'], 403);
         }
 
-        $status = DeploymentStatus::read();
-        $envStatus = $status['ok'] ? ($status['status']['envs']['production'] ?? []) : [];
+        $env = sanitize_key((string) ($_POST['env'] ?? ''));
+        if (!in_array($env, ['production', 'preview'], true)) {
+            wp_send_json_error(['message' => 'Invalid backup environment'], 400);
+        }
 
+        $status = DeploymentStatus::read();
         ob_start();
-        DeploymentAdminPage::renderProductionBackups(DeploymentStatus::normalizeProductionBackups('production', $envStatus), $status['ok']);
+        DeploymentAdminPage::renderReleaseBackups($env, $status['ok']);
         wp_send_json_success(['html' => ob_get_clean()]);
     }
 
@@ -287,6 +282,11 @@ final class DeploymentActions
 
         $requested = sanitize_file_name((string) ($_GET['file'] ?? ''));
         self::resolveBackupFile($requested, $env);
+        $prefix = 'abcnorio-astro-' . $env . '-';
+        if (!in_array($env, ['production', 'preview'], true) || !str_starts_with($requested, $prefix) || !str_ends_with($requested, '.zip')) {
+            wp_die(__('Invalid release archive.', 'abcnorio-func'), 400);
+        }
+        $releaseId = substr($requested, strlen($prefix), -4);
 
         $triggerUrl = Deployment::orchestratorBaseUrl();
         $secret = Deployment::orchestratorSecret();
@@ -298,7 +298,7 @@ final class DeploymentActions
             ],
             'body' => wp_json_encode([
                 'target' => $env,
-                'file' => $requested,
+                'release_id' => $releaseId,
             ]),
             'timeout' => 120,
         ]);
@@ -317,7 +317,7 @@ final class DeploymentActions
         $statusCode = wp_remote_retrieve_response_code($response);
         if ($statusCode < 200 || $statusCode >= 300) {
             $body = json_decode((string) wp_remote_retrieve_body($response), true);
-            $message = is_array($body) ? (string) ($body['message'] ?? $body['error'] ?? '') : '';
+            $message = is_array($body) ? (string) ($body['error']['message'] ?? $body['message'] ?? '') : '';
             wp_die(
                 $message !== ''
                     ? sprintf(
@@ -333,7 +333,7 @@ final class DeploymentActions
         $redirect = add_query_arg(
             [
                 'page' => 'abcnorio-deployment',
-                'tab' => $env,
+                'tab' => $env === 'preview' ? 'production' : $env,
                 'restored' => rawurlencode($requested),
             ],
             admin_url('admin.php')

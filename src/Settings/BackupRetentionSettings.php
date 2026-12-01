@@ -17,7 +17,7 @@ final class BackupRetentionSettings
 
     private const FIELDS = [
         self::PRODUCTION_ARCHIVES => [3, 'Static build archives', 'Release archives kept per target (production and preview). Production shows these in the deploy dashboard.'],
-        self::ROLLBACK_SNAPSHOTS => [3, 'Production rollback snapshots', 'Copies of the live site taken before each production deploy.'],
+        self::ROLLBACK_SNAPSHOTS => [3, 'Release rollback snapshots', 'Copies of each target taken before its deployment.'],
         self::MEDIA_BACKUPS => [3, 'Media backups', 'Kept separately for Dev and Staging.'],
         self::DATABASE_BACKUPS => [3, 'Database backups', 'Kept separately for Dev and Staging.'],
     ];

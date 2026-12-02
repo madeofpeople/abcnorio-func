@@ -24,10 +24,10 @@
     "standard-version": "^9.5.0"
   },
   "overrides": {
-    "axios": "^1.15.2",
     "serialize-javascript": "^7.0.5",
-    "webpack-dev-server": "^5.2.2",
-    "minimatch": "^9.0.7"
+    "markdownlint-cli": {
+      "minimatch": "^11.0.10"
+    }
   },
   "dependencies": {
     "abcnorio-webcomponents": "github:madeofpeople/abcnorio-webcomponents#main",
@@ -36,6 +36,8 @@
   "allowScripts": {
     "github:madeofpeople/abcnorio-webcomponents#9907a2a39acf38508f12c48cfe89e64dac9cb667": true,
     "@parcel/watcher@2.6.0": true,
-    "core-js-pure@3.51.0": true
+    "core-js-pure@3.51.0": true,
+    "core-js@3.51.0": true,
+    "fsevents@2.3.3": true
   }
 }

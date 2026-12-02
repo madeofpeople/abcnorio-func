@@ -34,6 +34,8 @@
     "select2": "github:woocommerce/selectWoo"
   },
   "allowScripts": {
-    "github:madeofpeople/abcnorio-webcomponents#9907a2a39acf38508f12c48cfe89e64dac9cb667": true
+    "github:madeofpeople/abcnorio-webcomponents#9907a2a39acf38508f12c48cfe89e64dac9cb667": true,
+    "@parcel/watcher@2.6.0": true,
+    "core-js-pure@3.51.0": true
   }
 }

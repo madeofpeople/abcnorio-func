@@ -36,6 +36,10 @@ final class Gallery
 
         $itemsPerPage = absint((int) ($attributes['itemsPerPage'] ?? 6));
         $itemsPerPage = min(24, max(8, $itemsPerPage ?: 8));
+        $masonryColumns = (int) ($attributes['masonryColumns'] ?? 4);
+        if (! in_array($masonryColumns, [3, 4], true)) {
+            $masonryColumns = 4;
+        }
         $className = trim((string) ($attributes['className'] ?? ''));
         $fixture = $variant === 'default' ? 'gallery.html' : "gallery/{$variant}.html";
         $dom = HtmlFragmentSupport::loadHtmlFragment('<?xml encoding="UTF-8">' . ComponentIngestor::readDistHtml($fixture));
@@ -46,7 +50,13 @@ final class Gallery
         }
 
         HtmlFragmentSupport::addClass($root, 'wp-block-abcnorio-gallery');
-        foreach (array_filter(['abcnorio-gallery', 'abcnorio-gallery--' . $variant, 'abcnorio-gallery-nav-page', $className]) as $class) {
+        foreach (array_filter([
+            'abcnorio-gallery',
+            'abcnorio-gallery--' . $variant,
+            $variant === 'masonry' ? 'gallery--masonry-columns-' . $masonryColumns : '',
+            'abcnorio-gallery-nav-page',
+            $className,
+        ]) as $class) {
             HtmlFragmentSupport::addClass($root, $class);
         }
         $root->setAttribute('data-items-per-page', (string) $itemsPerPage);

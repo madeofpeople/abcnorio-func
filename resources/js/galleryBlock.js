@@ -7,7 +7,7 @@ import {
     useBlockProps,
     useInnerBlocksProps,
 } from '@wordpress/block-editor';
-import { PanelBody, RangeControl, SelectControl, Button } from '@wordpress/components';
+import { PanelBody, RangeControl, SelectControl, ToggleGroupControl, ToggleGroupControlOption, Button } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { createBlock } from '@wordpress/blocks';
@@ -23,6 +23,10 @@ const MAX_ITEMS_PER_PAGE = 24;
 
 function normalizeVariant(value) {
     return value === 'default' || value === 'paged-grid' || value === 'masonry' || value === 'captioned' ? value : 'slider';
+}
+
+function normalizeMasonryColumns(value) {
+    return Number(value) === 3 ? 3 : 4;
 }
 
 // Show gallery images at the variant size without changing their saved attributes.
@@ -88,6 +92,7 @@ addFilter('editor.BlockEdit', 'abcnorio/gallery-image-no-resize', withoutImageRe
 registerBlockType('abcnorio/gallery', {
     edit({ attributes, setAttributes, clientId }) {
         const variant = normalizeVariant(attributes.variant);
+        const masonryColumns = normalizeMasonryColumns(attributes.masonryColumns);
         const isSlider = variant !== 'paged-grid' && variant !== 'masonry';
         const itemsPerPage = Math.max(
             MIN_ITEMS_PER_PAGE,
@@ -292,6 +297,17 @@ registerBlockType('abcnorio/gallery', {
                                 onChange={(value) => setAttributes({ itemsPerPage: value ?? itemsPerPage })}
                             />
                         )}
+                        {variant === 'masonry' && (
+                            <ToggleGroupControl
+                                label="Columns"
+                                value={String(masonryColumns)}
+                                isBlock
+                                onChange={(value) => setAttributes({ masonryColumns: normalizeMasonryColumns(value) })}
+                            >
+                                <ToggleGroupControlOption label="3 col" value="3" />
+                                <ToggleGroupControlOption label="4 col" value="4" />
+                            </ToggleGroupControl>
+                        )}
                         <MediaUploadCheck>
                             <MediaUpload
                                 onSelect={insertSelectedImages}
@@ -312,7 +328,7 @@ registerBlockType('abcnorio/gallery', {
                     component="gallery"
                     blockProps={{
                         ref: galleryRef,
-                        className: `gallery ${isSlider ? 'blaze-slider' : ''} gallery--${variant} gallery--nav-page`,
+                        className: `gallery ${isSlider ? 'blaze-slider' : ''} gallery--${variant}${variant === 'masonry' ? ` gallery--masonry-columns-${masonryColumns}` : ''} gallery--nav-page`,
                         'data-variant': variant,
                         'data-navigation-mode': 'page',
                         'data-items-per-page': itemsPerPage,

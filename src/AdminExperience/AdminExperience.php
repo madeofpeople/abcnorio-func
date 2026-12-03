@@ -2,8 +2,6 @@
 
 namespace abcnorio\CustomFunc\AdminExperience;
 
-use abcnorio\CustomFunc\Components\ComponentIngestor;
-
 final class AdminExperience
 {
     public static function registerHooks(): void
@@ -17,7 +15,6 @@ final class AdminExperience
         add_action('rest_api_init', [self::class, 'registerRestLinkRewrites']);
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminStyles']);
         add_action('enqueue_block_assets', [self::class, 'enqueueAdminStyles']);
-        add_action('enqueue_block_editor_assets', [self::class, 'enqueueAdminStyles']);
         add_action('acf/input/admin_enqueue_scripts', [self::class, 'enqueueAcfValidationScript']);
         add_action('admin_menu', [self::class, 'remove_default_post_type']);
         add_action('admin_bar_menu', [self::class, 'remove_default_post_type_menu_bar'], 999);
@@ -144,7 +141,12 @@ final class AdminExperience
             return;
         }
 
-        ComponentIngestor::enqueueRuntimeStyles();
+        $screen = get_current_screen();
+        if (current_filter() === 'admin_enqueue_scripts'
+            && $screen instanceof \WP_Screen
+            && $screen->is_block_editor()) {
+            return;
+        }
 
         $relativePath = 'resources/css/admin-overrides.css';
         $absolutePath = plugin_dir_path(ABCNORIO_CUSTOM_FUNC_FILE) . $relativePath;
@@ -161,7 +163,7 @@ final class AdminExperience
         wp_enqueue_style(
             'abcnorio-custom-func-admin-overrides',
             $styleUrl,
-            ['abcnorio-components-runtime'],
+            [],
             (string) filemtime($absolutePath)
         );
     }

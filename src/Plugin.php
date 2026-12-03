@@ -208,6 +208,13 @@ final class Plugin
 
     public static function enqueueBlockComponentAssets(): void
     {
+        if (is_admin()) {
+            $screen = get_current_screen();
+            if (! $screen instanceof \WP_Screen || ! $screen->is_block_editor()) {
+                return;
+            }
+        }
+
         self::enqueueComponentRuntimeStyles();
 
         try {

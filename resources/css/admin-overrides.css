@@ -1,4 +1,4 @@
-body.wp-admin {
+.block-editor-iframe__body {
 	background-color: var(--color-page-bg) !important;
 
 	h1, h2, h3, h4 {
@@ -17,7 +17,7 @@ body.wp-admin {
 
 
 
-body.wp-admin :where(a, a:visited) {
+.block-editor-iframe__body :where(a, a:visited) {
 	color: var(--color-accent);
 }
 

@@ -7,7 +7,14 @@ import {
     useBlockProps,
     useInnerBlocksProps,
 } from '@wordpress/block-editor';
-import { PanelBody, RangeControl, SelectControl, ToggleGroupControl, ToggleGroupControlOption, Button } from '@wordpress/components';
+import {
+    PanelBody,
+    RangeControl,
+    SelectControl,
+    __experimentalToggleGroupControl as ToggleGroupControl,
+    __experimentalToggleGroupControlOption as ToggleGroupControlOption,
+    Button,
+} from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { createBlock } from '@wordpress/blocks';

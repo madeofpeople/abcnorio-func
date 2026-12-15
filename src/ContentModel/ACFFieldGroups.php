@@ -4,6 +4,8 @@ namespace abcnorio\CustomFunc\ContentModel;
 
 final class ACFFieldGroups
 {
+    private const HIDE_TITLE_POST_TYPES = ['page', 'facility'];
+
     public static function registerHooks(): void
     {
         add_action('acf/init', [self::class, 'register']);
@@ -54,6 +56,7 @@ final class ACFFieldGroups
         self::registerArticleFields();
         self::registerCollectiveFields();
         self::registerPressItemFields();
+        self::registerPageFields();
     }
 
     private static function registerEventFields(): void
@@ -289,6 +292,39 @@ final class ACFFieldGroups
                     'name'  => 'press_item_fallback_date_string',
                     'label' => __('Fallback Date String', 'abcnorio-func'),
                     'type'  => 'text',
+                ],
+            ],
+        ]);
+    }
+
+    private static function registerPageFields(): void
+    {
+        $location = [];
+
+        foreach (self::HIDE_TITLE_POST_TYPES as $postType) {
+            $location[] = [
+                [
+                    'param'    => 'post_type',
+                    'operator' => '==',
+                    'value'    => $postType,
+                ],
+            ];
+        }
+
+        acf_add_local_field_group([
+            'key'          => 'group_page_details',
+            'title'        => __('Page Details', 'abcnorio-func'),
+            'show_in_rest' => true,
+            'position'     => 'side',
+            'location'     => $location,
+            'fields'       => [
+                [
+                    'key'           => 'field_page_hide_title',
+                    'name'          => 'hide_page_title',
+                    'label'         => __('Hide page title', 'abcnorio-func'),
+                    'type'          => 'true_false',
+                    'ui'            => 1,
+                    'default_value' => 0,
                 ],
             ],
         ]);

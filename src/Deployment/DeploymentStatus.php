@@ -203,7 +203,7 @@ final class DeploymentStatus
      */
     public static function listMediaBackups(string $env): array
     {
-        if (!in_array($env, ['dev', 'staging'], true)) {
+        if ($env !== 'staging') {
             return [];
         }
 

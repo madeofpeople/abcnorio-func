@@ -6,7 +6,7 @@ final class Deployment
 {
     public static function envKeys(): array
     {
-        return ['dev', 'staging', 'production', 'preview'];
+        return ['staging', 'production', 'preview'];
     }
 
     public static function isValidEnv(string $env): bool
@@ -31,28 +31,16 @@ final class Deployment
         add_action('admin_enqueue_scripts', [DeploymentAdminPage::class, 'enqueueAssets']);
         add_action('wp_ajax_abcnorio_trigger_build', [DeploymentActions::class, 'triggerBuild']);
         add_action('wp_ajax_abcnorio_poll_build_status', [DeploymentActions::class, 'pollBuildStatus']);
-        add_action('wp_ajax_abcnorio_push_to_staging', [DeploymentActions::class, 'pushToStaging']);
-        add_action('wp_ajax_abcnorio_poll_push_status', [DeploymentActions::class, 'pollPushStatus']);
-        add_action('wp_ajax_abcnorio_copy_media_to_dev', [DeploymentActions::class, 'copyMediaToDev']);
-        add_action('wp_ajax_abcnorio_poll_copy_media_status', [DeploymentActions::class, 'pollCopyMediaStatus']);
         add_action('wp_ajax_abcnorio_pull_from_staging', [DeploymentActions::class, 'pullFromStaging']);
         add_action('wp_ajax_abcnorio_poll_pull_from_staging_status', [DeploymentActions::class, 'pollPullFromStagingStatus']);
         add_action('wp_ajax_nopriv_abcnorio_poll_pull_from_staging_status', [DeploymentActions::class, 'pollPullFromStagingStatus']);
-        add_action('wp_ajax_abcnorio_copy_media_to_staging', [DeploymentActions::class, 'copyMediaToStaging']);
-        add_action('wp_ajax_abcnorio_poll_copy_media_to_staging_status', [DeploymentActions::class, 'pollCopyMediaToStagingStatus']);
-        add_action('wp_ajax_abcnorio_backup_media_dev', [DeploymentActions::class, 'backupMediaDev']);
-        add_action('wp_ajax_abcnorio_poll_backup_media_dev_status', [DeploymentActions::class, 'pollBackupMediaDevStatus']);
         add_action('wp_ajax_abcnorio_backup_media_staging', [DeploymentActions::class, 'backupMediaStaging']);
         add_action('wp_ajax_abcnorio_poll_backup_media_staging_status', [DeploymentActions::class, 'pollBackupMediaStagingStatus']);
-        add_action('wp_ajax_abcnorio_backup_database_dev', [DeploymentActions::class, 'backupDatabaseDev']);
-        add_action('wp_ajax_abcnorio_poll_backup_database_dev_status', [DeploymentActions::class, 'pollBackupDatabaseDevStatus']);
         add_action('wp_ajax_abcnorio_backup_database_staging', [DeploymentActions::class, 'backupDatabaseStaging']);
         add_action('wp_ajax_abcnorio_poll_backup_database_staging_status', [DeploymentActions::class, 'pollBackupDatabaseStagingStatus']);
         add_action('wp_ajax_abcnorio_list_database_backups', [DeploymentActions::class, 'listDatabaseBackups']);
         add_action('wp_ajax_abcnorio_download_database_backup', [DeploymentActions::class, 'downloadDatabaseBackup']);
         add_action('wp_ajax_abcnorio_delete_database_backup', [DeploymentActions::class, 'deleteDatabaseBackup']);
-        add_action('wp_ajax_abcnorio_pull_from_dev', [DeploymentActions::class, 'pullFromDev']);
-        add_action('wp_ajax_abcnorio_poll_pull_from_dev_status', [DeploymentActions::class, 'pollPullFromDevStatus']);
         add_action('wp_ajax_abcnorio_list_media_backups', [DeploymentActions::class, 'listMediaBackups']);
         add_action('wp_ajax_abcnorio_delete_media_backup', [DeploymentActions::class, 'deleteMediaBackup']);
         add_action('wp_ajax_abcnorio_download_media_backup', [DeploymentActions::class, 'downloadMediaBackup']);

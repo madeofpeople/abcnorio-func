@@ -33,8 +33,8 @@ final class UrlNormalizer
         $own = self::hostOf((string) getenv('WP_HOME'));
         $scheme = (string) parse_url((string) getenv('WP_HOME'), PHP_URL_SCHEME);
 
-        $wpHosts = self::hostsOf(['DEV_WP_URL', 'STAGING_WP_URL']);
-        $frontendHosts = self::hostsOf(['DEV_FRONTEND_URL', 'STAGING_FRONTEND_URL', 'PREVIEW_FRONTEND_URL', 'PRODUCTION_FRONTEND_URL']);
+        $wpHosts = self::hostsOf(['STAGING_WP_URL']);
+        $frontendHosts = self::hostsOf(['STAGING_FRONTEND_URL', 'PREVIEW_FRONTEND_URL', 'PRODUCTION_FRONTEND_URL']);
 
         if ($own === '' || $scheme === '') {
             throw new RuntimeException('WP_HOME is not set; cannot determine own host.');

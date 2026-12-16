@@ -3,7 +3,7 @@
 namespace abcnorio\CustomFunc\RestApi;
 
 /**
- * Exposes a "last content change" timestamp so staging/dev frontends can poll and reload.
+ * Exposes a "last content change" timestamp so staging frontends can poll and reload.
  * Any post, term, or nav menu write bumps the value.
  */
 final class ContentChangeEndpoint

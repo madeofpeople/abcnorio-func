@@ -76,7 +76,7 @@ final class Plugin
         DeploymentVersionEndpoint::registerHooks();
         /*  Rewrites other environments' hosts in content after DB syncs */
         NormalizeUrlsEndpoint::registerHooks();
-        /*  Last-change timestamp polled by staging/dev frontends to auto-reload */
+        /*  Last-change timestamp polled by staging frontends to auto-reload */
         ContentChangeEndpoint::registerHooks();
         /*  Joing the different post types that get listed in ContentListing */        
         ContentListingEndpoint::registerHooks();
